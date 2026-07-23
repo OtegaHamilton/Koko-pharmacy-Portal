@@ -27,14 +27,6 @@ export interface LoginResponse {
   profile: UserProfile;
 }
 
-export interface ForgotPasswordPayload {
-  identifier: string;
-}
-
-export interface ForgotPasswordResponse {
-  message: string;
-}
-
 export interface RefreshResponse {
   accessToken: string;
 }

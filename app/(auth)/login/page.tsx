@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -84,19 +83,14 @@ export default function LoginPage() {
           />
         </FormField>
 
-        <div className="flex justify-end">
-          <Link
-            href="/forgot-password"
-            className="text-sm font-medium text-brand hover:text-brand-hover"
-          >
-            Forgot password?
-          </Link>
-        </div>
-
         <Button type="submit" fullWidth isLoading={login.isPending}>
           Sign In
         </Button>
       </form>
+
+      <p className="mt-4 text-center text-sm text-ink-faint">
+        Forgot password? Contact your administrator.
+      </p>
 
       <div className="my-5 flex items-center gap-3 text-xs text-ink-faint">
         <span className="h-px flex-1 bg-surface-border" />
@@ -117,10 +111,6 @@ export default function LoginPage() {
           Biometric sign-in (WebAuthn) will use this device&apos;s fingerprint/face — demo only.
         </p>
       )}
-
-      <p className="mt-8 text-center text-xs text-ink-faint">
-        Accounts are provisioned by your facility administrator.
-      </p>
     </div>
   );
 }

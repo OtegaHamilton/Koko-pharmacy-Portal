@@ -56,6 +56,30 @@ rough effort tag. All are additive and fit the existing screens.
 - **Offline-first dispensing** — the PRD calls for offline support; ensure the dispense queue
   and stock reads work offline and sync on reconnect. *(large)*
 
+## New modules worth adding (not just feature tweaks to existing screens)
+- **Clinical Pharmacy / Medication Therapy Management (MTM)** — a dedicated space for
+  pharmacist clinical interventions: medication reconciliation on admission/discharge,
+  therapy reviews, and documented interventions (not just the dispense-time interaction
+  check). This is the single biggest gap versus how a real hospital pharmacist department
+  operates — dispensing is only half the job. *(large, highest long-term value)*
+- **Adverse Drug Reaction (ADR) / Pharmacovigilance reporting** — a form + register for
+  suspected ADRs, submittable to NAFDAC, linked to the patient's medication history. *(medium)*
+- **Ward Pharmacy / Clinical Rounds** — a mobile-friendly view for pharmacists doing ward
+  rounds: today's ward patients, their active medications, and a place to log
+  interventions on the spot rather than only at the dispensary counter. *(medium)*
+- **Vaccine / Cold-Chain Stock Module** — split out from general reagent-style inventory;
+  vaccines have their own lot/expiry/temperature-excursion rules and often a separate
+  national reporting requirement (e.g. NPHCDA). *(medium)*
+- **Compounding / Extemporaneous Preparation Log** — for paediatric or oncology
+  formulations prepared in-house: recipe, ingredients, batch, prepared-by, checked-by.
+  *(medium)*
+- **Staff Scheduling / Rota** — shift roster for pharmacists/technicians, useful once the
+  controlled-drug dual-sign-off and witness features need a real staff list to draw from
+  instead of a hardcoded dropdown. *(quick win → medium)*
+- **Formulary / Drug Reference** — a searchable standalone formulary (dosing, contraindications,
+  guidelines) independent of a specific prescription — useful as a quick lookup during
+  counselling, not just an interaction check. *(medium)*
+
 ## Quick wins to do first
 1. FEFO-locked batch selection
 2. Collection confirmation (signature/OTP)

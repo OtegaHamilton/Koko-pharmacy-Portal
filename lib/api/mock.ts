@@ -1,12 +1,5 @@
 import { USE_MOCK } from "@/lib/config";
-import type {
-  ApiError,
-  ForgotPasswordPayload,
-  ForgotPasswordResponse,
-  LoginPayload,
-  LoginResponse,
-  UserProfile,
-} from "@/types/auth";
+import type { ApiError, LoginPayload, LoginResponse, UserProfile } from "@/types/auth";
 
 /** Flip NEXT_PUBLIC_USE_MOCK to false to hit the real backend. */
 export const USE_MOCK_AUTH = USE_MOCK;
@@ -46,12 +39,6 @@ export function mockLogin(payload: LoginPayload): Promise<LoginResponse> {
     refreshToken: "mock.refresh.token",
     profile: profileFromIdentifier(payload.identifier),
   });
-}
-
-export function mockForgotPassword(
-  _payload: ForgotPasswordPayload,
-): Promise<ForgotPasswordResponse> {
-  return delay({ message: "Reset instructions sent to your administrator (demo)." });
 }
 
 /** No persisted session in mock mode — the in-memory token is lost on reload. */

@@ -6,9 +6,3 @@ export const loginSchema = z.object({
 });
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
-
-export const forgotPasswordSchema = z.object({
-  identifier: z.string().trim().min(1, "Enter your username"),
-});
-
-export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
