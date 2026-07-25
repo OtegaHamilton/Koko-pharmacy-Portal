@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Check, ShieldAlert } from "lucide-react";
 import { useDrugs, usePrescription } from "@/hooks/usePharmacy";
+import { useAppDispatch } from "@/store/hooks";
+import { addBalance } from "@/store/balancesSlice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -33,8 +35,10 @@ export default function PrescriptionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: rx, isLoading } = usePrescription(id);
   const { data: drugs } = useDrugs();
+  const dispatch = useAppDispatch();
   const [ack, setAck] = useState(false);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [collections, setCollections] = useState<Record<string, { by: string; at: string }>>({});
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = (m: string) => {
@@ -60,7 +64,10 @@ export default function PrescriptionDetailPage() {
   const batchesFor = (line: DrugLine): Batch[] => {
     const match = (drugs ?? []).find((d: Drug) => d.generic === line.name);
     if (!match) return [];
-    return match.batches.filter((b) => new Date(b.expiry) > new Date());
+    // FEFO: earliest-expiry batch first, so it's always the default pick.
+    return match.batches
+      .filter((b) => new Date(b.expiry) > new Date())
+      .sort((a, b) => new Date(a.expiry).getTime() - new Date(b.expiry).getTime());
   };
 
   return (
@@ -157,9 +164,29 @@ export default function PrescriptionDetailPage() {
               conflict={conflict}
               disabled={mustAck}
               status={status}
-              onDispense={(msg, st) => {
+              collection={collections[line.id]}
+              onDispense={(msg, st, remaining) => {
                 setStatuses((s) => ({ ...s, [line.id]: st }));
                 notify(msg);
+                if (st === "partial" && remaining && remaining > 0) {
+                  const unit = (drugs ?? []).find((d) => d.generic === line.name)?.unit ?? "units";
+                  dispatch(
+                    addBalance({
+                      patientName: rx.patientName,
+                      mrn: rx.mrn,
+                      drug: line.name,
+                      remainingQty: remaining,
+                      unit,
+                    }),
+                  );
+                }
+              }}
+              onCollect={(by) => {
+                setCollections((c) => ({
+                  ...c,
+                  [line.id]: { by, at: new Date().toLocaleString("en-GB") },
+                }));
+                notify(`${line.name} collection confirmed for ${by}.`);
               }}
             />
           );
@@ -175,14 +202,18 @@ function DrugCard({
   conflict,
   disabled,
   status,
+  collection,
   onDispense,
+  onCollect,
 }: {
   line: DrugLine;
   batches: Batch[];
   conflict: string | null;
   disabled: boolean;
   status?: string;
-  onDispense: (msg: string, status: string) => void;
+  collection?: { by: string; at: string };
+  onDispense: (msg: string, status: string, remaining?: number) => void;
+  onCollect: (by: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [batch, setBatch] = useState("");
@@ -190,6 +221,22 @@ function DrugCard({
   const [printLabel, setPrintLabel] = useState(true);
   const [witness, setWitness] = useState("");
   const [reason, setReason] = useState("");
+  const [collectorName, setCollectorName] = useState("");
+
+  // FEFO: default to the earliest-expiry batch as soon as the dispense form opens.
+  useEffect(() => {
+    if (open && !batch && batches.length > 0) {
+      setBatch(batches[0].batchNo);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const selectedIndex = batches.findIndex((b) => b.batchNo === batch);
+  // batches is FEFO-sorted; flag if an earlier (already-expiring-sooner) batch with
+  // enough stock for this quantity was skipped over.
+  const skippedEarlierBatch =
+    selectedIndex > 0 &&
+    batches.slice(0, selectedIndex).some((b) => b.quantity >= Number(qty || 0));
 
   const selectedBatch = batches.find((b) => b.batchNo === batch);
   const canConfirm =
@@ -201,11 +248,13 @@ function DrugCard({
 
   const confirm = () => {
     const st = isPartial ? "partial" : "dispensed";
+    const remaining = isPartial ? line.quantity - Number(qty) : undefined;
     onDispense(
       `${line.name} ${st} (${qty}/${line.quantity})${printLabel ? " · label printed" : ""}${
         line.controlled ? ` · controlled, witnessed by ${witness}` : ""
-      }.`,
+      }${remaining ? ` · pending balance of ${remaining} tracked` : ""}.`,
       st,
+      remaining,
     );
     setOpen(false);
   };
@@ -243,9 +292,38 @@ function DrugCard({
         )}
 
         {/* Actions / status */}
-        {status ? (
-          <p className="mt-3 text-sm font-medium text-green-700">
-            ✓ {status === "partial" ? "Partially dispensed" : "Dispensed"}
+        {status && status !== "outsourced" ? (
+          <div className="mt-3">
+            <p className="text-sm font-medium text-green-700">
+              ✓ {status === "partial" ? "Partially dispensed" : "Dispensed"}
+            </p>
+            {collection ? (
+              <p className="mt-1.5 text-sm text-ink-soft">
+                ✓ Collected by <span className="font-medium text-ink">{collection.by}</span> ·{" "}
+                {collection.at}
+              </p>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Input
+                  value={collectorName}
+                  onChange={(e) => setCollectorName(e.target.value)}
+                  placeholder="Patient / representative name"
+                  className="max-w-[220px] py-2 text-sm"
+                />
+                <Button
+                  variant="secondary"
+                  className="px-3 py-2 text-sm"
+                  disabled={!collectorName.trim()}
+                  onClick={() => onCollect(collectorName.trim())}
+                >
+                  Confirm collection
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : status === "outsourced" ? (
+          <p className="mt-3 text-sm text-amber-700">
+            Marked outsourced — patient to obtain externally. Excluded from stock.
           </p>
         ) : line.outsourced ? (
           <p className="mt-3 text-sm text-amber-700">
@@ -288,7 +366,7 @@ function DrugCard({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-medium text-ink-soft">
-                      Batch (by nearest expiry)
+                      Batch (FEFO — earliest expiry pre-selected)
                     </label>
                     <select
                       value={batch}
@@ -298,9 +376,9 @@ function DrugCard({
                       <option value="">
                         {batches.length ? "Select batch…" : "No stock — outsource"}
                       </option>
-                      {batches.map((b) => (
+                      {batches.map((b, i) => (
                         <option key={b.batchNo} value={b.batchNo}>
-                          {b.batchNo} · exp {b.expiry} · {b.quantity} left
+                          {b.batchNo} · exp {b.expiry} · {b.quantity} left{i === 0 ? " (FEFO)" : ""}
                         </option>
                       ))}
                     </select>
@@ -320,6 +398,13 @@ function DrugCard({
                   <p className="text-xs text-ink-faint">
                     Expiry auto-filled: {selectedBatch.expiry}
                   </p>
+                )}
+                {skippedEarlierBatch && (
+                  <Alert tone="error">
+                    FEFO violation: an earlier-expiring batch has enough stock for this
+                    quantity. Dispense that one first unless there&apos;s a clinical reason
+                    not to.
+                  </Alert>
                 )}
                 {line.controlled && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

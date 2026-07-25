@@ -3,12 +3,14 @@
 import Link from "next/link";
 import {
   AlertTriangle,
+  Bell,
   CalendarClock,
   CheckCircle2,
   ClipboardList,
   Package,
 } from "lucide-react";
-import { useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { markNotified, resolveBalance } from "@/store/balancesSlice";
 import { useDashboard } from "@/hooks/usePharmacy";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
@@ -19,6 +21,8 @@ import { SectionLoader } from "@/components/ui/SectionLoader";
 
 export default function DashboardPage() {
   const user = useAppSelector((s) => s.auth.user);
+  const balances = useAppSelector((s) => s.balances.items);
+  const dispatch = useAppDispatch();
   const { data, isLoading } = useDashboard();
 
   return (
@@ -167,6 +171,51 @@ export default function DashboardPage() {
               </Card>
             </div>
           </div>
+
+          <Card>
+            <CardHeader title={`Pending balances (${balances.length})`} />
+            <CardBody className="space-y-3">
+              {balances.length === 0 ? (
+                <p className="text-sm text-ink-faint">No outstanding partial-dispense balances.</p>
+              ) : (
+                balances.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-surface-border p-3"
+                  >
+                    <div>
+                      <p className="font-medium text-ink">
+                        {b.patientName} <span className="text-xs font-normal text-ink-faint">{b.mrn}</span>
+                      </p>
+                      <p className="text-sm text-ink-soft">
+                        {b.drug} · {b.remainingQty} {b.unit} outstanding
+                      </p>
+                      <p className="text-xs text-ink-faint">Since {b.createdAt}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {b.notified ? (
+                        <StatusPill status="Notified" tone="blue" />
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1.5 text-xs"
+                          onClick={() => dispatch(markNotified(b.id))}
+                        >
+                          <Bell className="h-3.5 w-3.5" /> Notify patient
+                        </Button>
+                      )}
+                      <Button
+                        className="px-2.5 py-1.5 text-xs"
+                        onClick={() => dispatch(resolveBalance(b.id))}
+                      >
+                        Mark fulfilled
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardBody>
+          </Card>
         </div>
       )}
     </div>
